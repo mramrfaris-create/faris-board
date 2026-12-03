@@ -52,6 +52,49 @@ button,select,input{font-family:inherit}
 #toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#000c;padding:10px 18px;border-radius:20px;z-index:30;display:none}
 #printarea{display:none}
 @media print{body>*{display:none!important}#printarea{display:block!important}#printarea img{width:100%;page-break-after:always;display:block}html,body{overflow:visible;background:#fff;height:auto}}
+
+/* ===== v2: full-screen white board, compact floating chrome ===== */
+:root{--bs:clamp(46px,3.4vmin,84px);--fs:clamp(22px,1.55vmin,40px);--pw:clamp(280px,22vmin,470px);--tf:clamp(15px,1.02vmin,23px)}
+html,body{background:#fff;overscroll-behavior:none}
+#app{display:block;position:fixed;inset:0}
+#stage{position:absolute;inset:0;background:#fff}
+#pagewrap{margin:0 auto;box-shadow:none}
+#welcome{background:#0b1f3af2;border-radius:18px;padding:clamp(26px,2vmin,56px) clamp(34px,2.6vmin,72px)}
+#welcome h1{font-size:clamp(34px,2.7vmin,66px)}
+#welcome p{font-size:clamp(16px,1.15vmin,26px)}
+#welcome .b{font-size:clamp(22px,1.7vmin,40px);height:clamp(60px,4.4vmin,100px);min-width:clamp(230px,17vmin,360px)}
+#top{position:fixed;z-index:12;top:8px;right:8px;flex-direction:column;flex-wrap:nowrap;
+ width:calc(var(--bs) + 14px);max-height:calc(100vh - 16px);overflow-y:auto;overflow-x:hidden;
+ padding:7px 4px;border:2px solid #f5c518;border-radius:18px;background:#0b1f3aee;gap:5px;align-items:center;
+ scrollbar-width:none}
+#top::-webkit-scrollbar{display:none}
+#top .brand{display:none}
+#top .sep{width:60%;height:1px;margin:3px 0;background:#2a4d82}
+#top .b{min-width:0;width:var(--bs);height:var(--bs);padding:0;font-size:var(--fs);border-radius:14px;flex:none}
+#top .t{display:none}
+#top2{position:fixed;z-index:12;top:8px;right:calc(var(--bs) + 26px);display:none!important;
+ flex-direction:column;flex-wrap:nowrap;align-items:stretch;width:var(--pw);max-height:calc(100vh - 16px);
+ overflow-y:auto;padding:12px;border:2px solid #f5c518;border-radius:18px;background:#0b1f3af5}
+#top2.open{display:flex!important}
+#top2 .sep{width:100%;height:1px;margin:5px 0;background:#2a4d82}
+#top2 .b{width:100%;height:clamp(44px,3.1vmin,66px);justify-content:flex-start;padding:0 12px;font-size:var(--tf)}
+#top2 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}
+#top2 .row .b{width:auto;min-width:clamp(46px,3.4vmin,84px);padding:0 10px;justify-content:center}
+#bottom{position:fixed;z-index:12;bottom:10px;left:50%;transform:translateX(-50%);flex-wrap:nowrap;
+ border:2px solid #f5c518;border-radius:30px;padding:5px 14px;background:#0b1f3aee;gap:8px;font-size:var(--tf)}
+#bottom .sep{display:none}
+#bottom .b{height:clamp(44px,3.1vmin,66px)}
+#pal{position:fixed;z-index:12;left:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;
+ background:#0b1f3aee;border:2px solid #f5c518;border-radius:18px;padding:8px 10px}
+#pal .prow{display:flex;align-items:center;gap:7px}
+#pal .plab{font-size:clamp(14px,0.95vmin,21px);color:#cfe0f5}
+#pal .sw{width:clamp(30px,2.1vmin,52px);height:clamp(30px,2.1vmin,52px)}
+#pal #colors{gap:7px}
+#pal #size{width:clamp(150px,9vmin,250px)}
+#dockT{position:fixed;z-index:13;top:8px;left:8px;width:var(--bs);height:var(--bs);border-radius:50%;
+ font-size:var(--fs);padding:0;min-width:0;border:2px solid #f5c518;background:#0b1f3ae0;color:#fff;cursor:pointer}
+body.nodock #top,body.nodock #top2,body.nodock #bottom,body.nodock #pal{display:none!important}
+#toast{bottom:74px}
 </style>
 </head>
 <body>
@@ -140,11 +183,13 @@ button,select,input{font-family:inherit}
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}
 const store={get(k,d){try{const v=localStorage.getItem('fb_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('fb_'+k,JSON.stringify(v))}catch(e){}}};
-const S={pdf:null,pages:[],cur:0,zoom:1,fit:'w',tool:'pen',color:'#e11d48',size:4,lock:false,undo:[],redo:[],name:'',
- set:Object.assign({touchMode:'pen',palmErase:true,palmSize:45,thinSize:18,autoFlip:true},store.get('set',{}))};
+const S={pdf:null,pages:[],cur:0,zoom:1,fit:'w',tool:'pen',color:'#e11d48',size:Math.max(4,Math.round(Math.min(window.innerWidth,window.innerHeight)/180)),lock:false,undo:[],redo:[],name:'',
+ set:Object.assign({touchMode:'all',palmErase:false,palmSize:60,thinSize:18,autoFlip:true},store.get('set',{}))};
+if(store.get('setv3',0)!==1){S.set.touchMode='all';S.set.palmErase=false;if(!S.set.palmSize||S.set.palmSize<50)S.set.palmSize=60;store.set('set',S.set);store.set('setv3',1)}
 const COLORS=['#111111','#e11d48','#2563eb','#16a34a','#f59e0b','#7c3aed','#ffffff'];
 const stage=$('#stage'),wrap=$('#pagewrap'),pdfc=$('#pdfc'),ink=$('#ink'),ictx=ink.getContext('2d');
-const DPR=Math.min(window.devicePixelRatio||1,2);
+let DPR=Math.min(window.devicePixelRatio||1,2);
+function capDPR(W,H){var d=Math.min(window.devicePixelRatio||1,2);var maxDim=4096,maxArea=9e6;d=Math.min(d,maxDim/Math.max(1,W));d=Math.min(d,Math.sqrt(maxArea/Math.max(1,W*H)));return Math.max(0.35,d)}
 function toast(t,ms){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms||2200)}
 
 COLORS.forEach(c=>{const d=document.createElement('span');d.className='sw'+(c===S.color?' on':'');d.style.background=c;d.onclick=()=>{S.color=c;$$('.sw').forEach(x=>x.classList.remove('on'));d.classList.add('on')};$('#colors').appendChild(d)});
@@ -163,12 +208,12 @@ async function openPdf(file){
   $('#welcome').style.display='none';S.cur=0;S.fit='w';fitZoom();await render();toast('تم فتح الملف: '+pdf.numPages+' صفحة');
  }catch(e){toast('تعذر فتح الملف',3000);console.error(e)}
 }
-function openBlank(){S.pdf=null;S.pages=[{w:1280,h:720,pdfIndex:null,objs:[]}];S.cur=0;S.undo=[];S.redo=[];S.name='سبورة';$('#welcome').style.display='none';S.fit='h';fitZoom();render()}
-function fitZoom(){const p=curPage();if(!p)return;const sw=stage.clientWidth-32,sh=stage.clientHeight-32;S.zoom=S.fit==='h'?Math.min(sw/p.w,sh/p.h):sw/p.w}
+function openBlank(){S.pdf=null;S.pages=[{w:Math.max(800,window.innerWidth),h:Math.max(600,window.innerHeight),pdfIndex:null,objs:[]}];S.cur=0;S.undo=[];S.redo=[];S.name='سبورة';$('#welcome').style.display='none';S.fit='h';fitZoom();render()}
+function fitZoom(){const p=curPage();if(!p)return;const sw=stage.clientWidth-2,sh=stage.clientHeight-2;S.zoom=S.fit==='h'?Math.min(sw/p.w,sh/p.h):sw/p.w}
 let renderTask=null,renderSeq=0;
 async function render(){
  const p=curPage();if(!p)return;
- const W=Math.round(p.w*S.zoom),H=Math.round(p.h*S.zoom);
+ const W=Math.round(p.w*S.zoom),H=Math.round(p.h*S.zoom);DPR=capDPR(W,H);
  wrap.style.width=W+'px';wrap.style.height=H+'px';
  ink.style.width=W+'px';ink.style.height=H+'px';ink.width=Math.round(W*DPR);ink.height=Math.round(H*DPR);
  pdfc.style.width=W+'px';pdfc.style.height=H+'px';
@@ -261,28 +306,51 @@ function hit(o,x,y,r){
  return false}
 function eraseAt(x,y,r,acc){const p=curPage();for(let i=p.objs.length-1;i>=0;i--){if(hit(p.objs[i],x,y,r)){acc.push({i:i,o:p.objs[i]});p.objs.splice(i,1)}}}
 
+
 const ptrs=new Map();let drawing=null,pinch=null,pan=null;
 function pagePt(e){const r=ink.getBoundingClientRect();return [(e.clientX-r.left)/S.zoom,(e.clientY-r.top)/S.zoom]}
 function contact(e){return Math.max(e.width||0,e.height||0)}
-function classify(e){
- if(e.pointerType==='mouse')return 'write';
- if(e.pointerType==='pen')return (e.buttons&32)?'erase':'write';
- const c=contact(e);const m=S.set.touchMode;
- if(S.set.palmErase&&c>=S.set.palmSize)return 'erase';
- if(m==='all')return 'write';
- if(m==='size')return c>0&&c<=S.set.thinSize?'write':'pan';
- return 'pan';
+function live(){const a=[];ptrs.forEach(p=>{if(p.cls!=='ignore')a.push(p)});return a}
+function isPalm(e){
+ if(!S.set.palmErase)return false;
+ if(e.pointerType==='mouse'||e.pointerType==='pen')return false;
+ return contact(e)>=S.set.palmSize;
+}
+function startPan(a,b){
+ if(S.lock)return;
+ if(a&&b){pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:S.zoom};pan=null}
+ else if(a){pinch=null;pan={id:a.id,sx:stage.scrollLeft,sy:stage.scrollTop,x:a.x,y:a.y}}
+}
+function cancelDraw(){
+ const d=drawing;if(!d)return;drawing=null;hideEraser();drawInk();
 }
 ink.addEventListener('pointerdown',e=>{
- if(!curPage())return;e.preventDefault();try{ink.setPointerCapture(e.pointerId)}catch(_){}
- const cls=classify(e);
- ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,cls});
- const pans=[...ptrs.values()].filter(p=>p.cls==='pan');
+ if(!curPage())return;e.preventDefault();
+ try{ink.setPointerCapture(e.pointerId)}catch(_){}
+ const palm=isPalm(e);
+ const cls0=(e.pointerType==='pen')?((e.buttons&32)?'erase':'write')
+          :(e.pointerType==='mouse')?'write'
+          :palm?'erase':null;
+ const n=live().length+1;                       // contacts incl. this one
+ let cls=cls0;
+ if(cls===null){                                // plain finger contact
+   if(S.tool==='move')cls='pan';
+   else if(n>=3)cls='erase';
+   else if(n===2)cls='pan';
+   else cls='write';
+ }
+ const rec={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,cls:cls,t:e.pointerType,palm:palm};
+ ptrs.set(e.pointerId,rec);
  if(cls==='pan'){
-  if(pans.length>=2&&!S.lock){const a=pans[0],b=pans[1];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:S.zoom};pan=null}
-  else if(pans.length===1){pan={id:e.pointerId,sx:stage.scrollLeft,sy:stage.scrollTop,x:e.clientX,y:e.clientY}}
-  return}
- if(drawing)return;
+   cancelDraw();
+   const pn=live().filter(p=>p.cls==='pan');
+   if(pn.length>=2)startPan(pn[0],pn[1]); else startPan(rec,null);
+   return;
+ }
+ if(drawing){                                   // already drawing: second contact takes over
+   if(cls==='erase'&&drawing.cls!=='erase'){cancelDraw();startDraw(e,'erase');return}
+   return;
+ }
  startDraw(e,cls);
 },{passive:false});
 ink.addEventListener('pointermove',e=>{
@@ -290,8 +358,8 @@ ink.addEventListener('pointermove',e=>{
  p.x=e.clientX;p.y=e.clientY;
  if(drawing&&drawing.id===e.pointerId){const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];(evs.length?evs:[e]).forEach(ev=>moveDraw(ev));return}
  if(p.cls==='pan'){
-  const pans=[...ptrs.values()].filter(q=>q.cls==='pan');
-  if(pinch&&pans.length>=2&&!S.lock){const a=pans[0],b=pans[1];zoomTo(pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d,(a.x+b.x)/2,(a.y+b.y)/2)}
+  const pn=live().filter(q=>q.cls==='pan');
+  if(pinch&&pn.length>=2&&!S.lock){const a=pn[0],b=pn[1];zoomTo(pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d,(a.x+b.x)/2,(a.y+b.y)/2)}
   else if(pan&&pan.id===e.pointerId){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;if(!S.lock)stage.scrollLeft=pan.sx-dx;stage.scrollTop=pan.sy-dy}
  }
 },{passive:false});
@@ -303,10 +371,22 @@ function endPtr(e){
   if(S.set.autoFlip&&!pinch&&Math.abs(dx)>110&&Math.abs(dx)>Math.abs(dy)*2&&atFit)go(S.cur+(dx<0?1:-1));
   pan=null;
  }
- if([...ptrs.values()].filter(q=>q.cls==='pan').length<2)pinch=null;
+ if(live().filter(q=>q.cls==='pan').length<2)pinch=null;
 }
 ink.addEventListener('pointerup',endPtr);ink.addEventListener('pointercancel',endPtr);
+ink.addEventListener('pointerleave',e=>{if(ptrs.has(e.pointerId)&&drawing&&drawing.id===e.pointerId)return});
 ink.addEventListener('contextmenu',e=>e.preventDefault());
+// fallback: very old WebViews without Pointer Events -> synthesise them
+(function(){
+ if(window.PointerEvent)return;
+ function fire(el,type,t){var ev=new MouseEvent(type,{bubbles:true,cancelable:true,clientX:t.clientX,clientY:t.clientY});ev.pointerId=t.id;ev.pointerType='touch';ev.width=t.w||20;ev.height=t.h||20;ev.pressure=.5;ev.buttons=type==='pointerup'?0:1;el.dispatchEvent(ev)}
+ ink.addEventListener('touchstart',function(e){e.preventDefault();for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches[i];fire(ink,'pointerdown',{id:t.identifier,clientX:t.clientX,clientY:t.clientY,w:t.radiusX*2,h:t.radiusY*2})}},{passive:false});
+ ink.addEventListener('touchmove',function(e){e.preventDefault();for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches[i];fire(ink,'pointermove',{id:t.identifier,clientX:t.clientX,clientY:t.clientY,w:t.radiusX*2,h:t.radiusY*2})}},{passive:false});
+ function up(e){for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches[i];fire(ink,'pointerup',{id:t.identifier,clientX:t.clientX,clientY:t.clientY})}}
+ ink.addEventListener('touchend',function(e){e.preventDefault();up(e)},{passive:false});
+ ink.addEventListener('touchcancel',function(e){up(e)},{passive:false});
+})();
+
 
 function startDraw(e,cls){
  const pt=pagePt(e),x=pt[0],y=pt[1];const tool=cls==='erase'?'eraser':S.tool;
@@ -358,7 +438,7 @@ $('#pgIn').onchange=e=>go((+e.target.value||1)-1);
 $('#zIn').onclick=()=>zoomTo(S.zoom*1.25);$('#zOut').onclick=()=>zoomTo(S.zoom/1.25);
 $('#zFit').onclick=()=>{S.fit='w';fitZoom();render()};$('#zFitH').onclick=()=>{S.fit='h';fitZoom();render()};
 $('#zLock').onclick=e=>{S.lock=!S.lock;e.currentTarget.textContent=S.lock?'🔒 التكبير مقفول':'🔓 قفل التكبير';e.currentTarget.classList.toggle('on',S.lock);toast(S.lock?'التكبير مقفول: الصفحة تتحرك لأعلى وأسفل فقط':'التكبير مفتوح')};
-$('#bFull').onclick=()=>{const d=document,el=d.documentElement;if(!d.fullscreenElement)(el.requestFullscreen||el.webkitRequestFullscreen).call(el);else d.exitFullscreen()};
+$('#bFull').onclick=()=>{const d=document,el=d.documentElement;try{if(!d.fullscreenElement&&(el.requestFullscreen||el.webkitRequestFullscreen))(el.requestFullscreen||el.webkitRequestFullscreen).call(el);else if(d.exitFullscreen)d.exitFullscreen()}catch(_){}document.body.classList.toggle('nodock')};
 window.addEventListener('resize',()=>{if(curPage()){fitZoom();render()}});
 window.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft'||e.key==='PageDown')go(S.cur+1);if(e.key==='ArrowRight'||e.key==='PageUp')go(S.cur-1);if(e.ctrlKey&&e.key==='z')doUndo()});
 stage.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey)zoomTo(S.zoom*(e.deltaY<0?1.1:.9),e.clientX,e.clientY);else{stage.scrollTop+=e.deltaY;stage.scrollLeft+=e.deltaX}},{passive:false});
@@ -396,18 +476,41 @@ $('#bSave').onclick=async()=>{if(!S.pages.length)return;toast('جاري تجهي
  const blob=new Blob([buildPdf(pgs)],{type:'application/pdf'});const name=(S.name||'سبورة')+'-بالكتابة.pdf';
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);toast('تم حفظ: '+name,3500)}catch(e){toast('تعذر الحفظ',3000);console.error(e)}};
 
+
+function calibrate(){
+ var step=0,pen=0;
+ openDlg('<div style="font-weight:700;color:#f5c518;margin-bottom:6px">معايرة اللمس</div>'+
+  '<div id="calMsg" style="font-size:17px;margin-bottom:8px">١) المس المستطيل بالقلم (أو الإصبع اللي بتكتب بيه) وانت مطمّن عليه</div>'+
+  '<div id="calBox" style="height:220px;border:3px dashed #2a4d82;border-radius:12px;touch-action:none;display:flex;align-items:center;justify-content:center;font-size:22px;color:#9fb3cc">المس هنا</div>'+
+  '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="b" id="calNo">إلغاء</button></div>');
+ var box=$('#calBox'),msg=$('#calMsg');
+ box.addEventListener('pointerdown',function(e){
+   e.preventDefault();e.stopPropagation();
+   var c=Math.round(contact(e));
+   if(step===0){pen=c||20;step=1;msg.textContent='٢) دلوقتي المس المستطيل بظهر اليد / الكف';box.textContent='تم قلم: '+pen+' — المس بظهر اليد';
+     box.style.background='#123';return}
+   var palm=c||pen*2;
+   var thr=Math.round(pen+(palm-pen)*0.45);
+   if(palm<=pen+4){thr=Math.round(pen*1.6);msg.textContent='القراءتين قريبين، هحسب الحد '+thr+' px. جرّب وممكن تعاير تاني.'}
+   else msg.textContent='تمام: قلم '+pen+' px، يد '+palm+' px، الحد '+thr+' px';
+   S.set.palmSize=Math.max(20,thr);S.set.palmErase=true;store.set('set',S.set);
+   box.textContent='القلم يكتب، وظاهر اليد يمسح';
+   setTimeout(closeDlg,1400);
+ },false);
+ $('#calNo').onclick=closeDlg;
+}
 $('#bSet').onclick=()=>{
  const s=S.set;openDlg('<div style="font-weight:700;color:#f5c518;margin-bottom:6px">الإعدادات</div>'+
- '<label>اللمس بالإصبع<select id="sMode"><option value="pen">الإصبع يحرّك الصفحة والقلم يكتب</option><option value="all">أي لمسة تكتب</option><option value="size">لمسة رفيعة تكتب والباقي يحرّك</option></select></label>'+
+ '<div style="font-size:15px;background:#12294a;border-radius:10px;padding:9px;margin-bottom:8px;line-height:1.5">إصبع واحد أو القلم = يكتب<br>إصبعين = يحرّك ويكبّر<br>تلاتة صوابع = يمسح<br>وممكن تفعّل مسح بظهر اليد بعد المعايرة</div>'+
  '<label>ممحاة بظهر اليد<select id="sPalm"><option value="1">مفعّلة</option><option value="0">متوقفة</option></select></label>'+
  '<label>حجم اللمسة اللي تتحسب ممحاة (px)<input type="number" id="sPs" min="10" max="200" style="width:80px;font-size:16px"></label>'+
  '<label>أقصى حجم لطرف القلم (px)<input type="number" id="sTs" min="1" max="100" style="width:80px;font-size:16px"></label>'+
  '<label>تقليب الصفحة بسحب الإصبع يمين/شمال<select id="sFlip"><option value="1">مفعّل</option><option value="0">متوقف</option></select></label>'+
  '<div style="font-size:13px;opacity:.7;margin:4px 0">لو شاشتك بتبعت حجم اللمسة، الممحاة بظهر اليد بتشتغل. لو لأ، استخدم ممحاة الشريط.</div>'+
- '<div style="display:flex;gap:8px;justify-content:space-between;margin-top:8px"><button class="b" id="sTest">اختبار اللمس</button><button class="b on" id="sOk">حفظ</button></div>');
- $('#sMode').value=s.touchMode;$('#sPalm').value=s.palmErase?'1':'0';$('#sPs').value=s.palmSize;$('#sTs').value=s.thinSize;$('#sFlip').value=s.autoFlip?'1':'0';
- $('#sOk').onclick=()=>{s.touchMode=$('#sMode').value;s.palmErase=$('#sPalm').value==='1';s.palmSize=+$('#sPs').value||45;s.thinSize=+$('#sTs').value||18;s.autoFlip=$('#sFlip').value==='1';store.set('set',s);closeDlg();toast('تم حفظ الإعدادات')};
- $('#sTest').onclick=()=>{openDlg('<div style="font-weight:700;color:#f5c518">المس المربع بالقلم ثم بظهر اليد وشوف الأرقام</div><div id="tRes" style="height:140px;margin:10px 0;border:2px dashed #2a4d82;border-radius:10px;padding:8px;direction:ltr;font-family:monospace;font-size:16px;touch-action:none">...</div><button class="b on" id="tClose">إغلاق</button>');
+ '<div style="display:flex;gap:8px;justify-content:space-between;margin-top:8px;flex-wrap:wrap"><button class="b" id="sCal">معايرة القلم وظاهر اليد</button><button class="b" id="sTest">اختبار اللمس</button><button class="b on" id="sOk">حفظ</button></div>');
+ $('#sPalm').value=s.palmErase?'1':'0';$('#sPs').value=s.palmSize;$('#sTs').value=s.thinSize;$('#sFlip').value=s.autoFlip?'1':'0';
+ $('#sOk').onclick=()=>{s.palmErase=$('#sPalm').value==='1';s.palmSize=+$('#sPs').value||45;s.thinSize=+$('#sTs').value||18;s.autoFlip=$('#sFlip').value==='1';store.set('set',s);closeDlg();toast('تم حفظ الإعدادات')};
+ $('#sCal').onclick=()=>{calibrate()}; $('#sTest').onclick=()=>{openDlg('<div style="font-weight:700;color:#f5c518">المس المربع بالقلم ثم بظهر اليد وشوف الأرقام</div><div id="tRes" style="height:140px;margin:10px 0;border:2px dashed #2a4d82;border-radius:10px;padding:8px;direction:ltr;font-family:monospace;font-size:16px;touch-action:none">...</div><button class="b on" id="tClose">إغلاق</button>');
   const r=$('#tRes');const f=e=>{r.textContent=e.pointerType+'  w='+Math.round(e.width)+' h='+Math.round(e.height)+' p='+(e.pressure||0).toFixed(2)};r.addEventListener('pointermove',f);r.addEventListener('pointerdown',f);$('#tClose').onclick=closeDlg}};
 $('#dlg').addEventListener('pointerdown',e=>{if(e.target.id==='dlg')closeDlg()});
 
@@ -492,6 +595,50 @@ renderKeys();
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 $('#wnote').textContent=window.pdfjsLib?'تثبيت البرنامج: قائمة المتصفح ⋮ ثم "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية"':'لازم إنترنت أول مرة عشان تتحمل مكتبة الـ PDF';
 window.__fb={S:S,calcEval:calcEval};
+})();
+</script>
+<script>
+(function(){
+ var $=function(s){return document.querySelector(s)};
+ // icon-only dock: keep the label as title
+ document.querySelectorAll('#top .b').forEach(function(b){
+   var t=b.textContent.trim();var m=t.match(/^(\S+)\s+(.+)$/);
+   if(m){b.innerHTML=m[1]+'<span class="t"> '+m[2]+'</span>';b.title=m[2]}else{b.title=t}
+ });
+ var top2=$('#top2'),dock=$('#top');
+ // keep the dock short: shapes / text / compass live in the popover
+ var toolsRow=document.createElement('div');toolsRow.className='row';
+ ['line','arrow','rect','ellipse','compass','text'].forEach(function(t){
+   var b=document.querySelector('#top [data-tool="'+t+'"]');
+   if(b){b.classList.add('wide');toolsRow.appendChild(b)}
+ });
+ if(toolsRow.children.length){var ts=document.createElement('span');ts.className='sep';top2.appendChild(ts);top2.appendChild(toolsRow)}
+ // move the zoom / page controls into the popover
+ var row=document.createElement('div');row.className='row';
+ ['zOut','zLab','zIn','zFit','zFitH','zLock','bNewPg'].forEach(function(id){var e=document.getElementById(id);if(e)row.appendChild(e)});
+ var sep=document.createElement('span');sep.className='sep';top2.appendChild(sep);top2.appendChild(row);
+ // "more" gear at the bottom of the dock
+ var more=document.createElement('button');more.className='b';more.id='bMore';more.innerHTML='\u2699\uFE0F';more.title='\u0628\u0627\u0642\u064a \u0627\u0644\u0623\u062f\u0648\u0627\u062a';
+ var s2=document.createElement('span');s2.className='sep';dock.appendChild(s2);dock.appendChild(more);
+ more.onclick=function(e){e.stopPropagation();top2.classList.toggle('open')};
+ // colour + thickness palette, bottom-left
+ var pal=document.createElement('div');pal.id='pal';
+ var r1=document.createElement('div');r1.className='prow';
+ var cw=document.getElementById('colors');if(cw)r1.appendChild(cw);
+ pal.appendChild(r1);
+ var r2=document.createElement('div');r2.className='prow';
+ var lab=document.createElement('span');lab.className='plab';lab.textContent='\u0627\u0644\u0633\u064f\u0645\u0643';
+ r2.appendChild(lab);
+ var sz=document.getElementById('size');
+ if(sz){sz.style.width='150px';sz.max=String(Math.max(30,Math.round(Math.min(innerWidth,innerHeight)/26)));if(window.__fb&&window.__fb.S)sz.value=String(window.__fb.S.size);r2.appendChild(sz)}
+ pal.appendChild(r2);
+ document.body.appendChild(pal);
+ // hide-all toggle
+ var tg=document.createElement('button');tg.id='dockT';tg.textContent='\u2630';tg.title='\u0625\u062e\u0641\u0627\u0621 / \u0625\u0638\u0647\u0627\u0631 \u0627\u0644\u0623\u062f\u0648\u0627\u062a';
+ tg.onclick=function(e){e.stopPropagation();document.body.classList.toggle('nodock');top2.classList.remove('open')};
+ document.body.appendChild(tg);
+ var stage=document.getElementById('stage');
+ stage.addEventListener('pointerdown',function(){top2.classList.remove('open')},true);
 })();
 </script>
 </body>
